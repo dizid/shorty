@@ -11,8 +11,9 @@
   <input class="input is-primary" v-model.trim="long_url" type="url" placeholder="Type or paste your long URL here!" required>
     </div>
   </div>
-  <button type="submit" class="button is-primary">Shorten</button><br>
+  <button type="submit" class="button is-primary" :class="{ 'is-loading': saving }" :disabled="saving">Shorten</button><br>
  </form>
+ <p v-if="error" class="has-text-danger" role="alert">{{ error }}</p>
 
 
  <div v-if="showhideShortBox" class="tile is-child box">
@@ -51,6 +52,7 @@
 </template>
 <script>
 import { db } from '../main'
+import isWebUrl from '../isWebUrl'
 export default {
      name: 'Shorten',
   data () {
@@ -58,32 +60,39 @@ export default {
       long_url: '', 
       random_string: '', 
       short_url: '',
-      showhideShortBox: ''
+      showhideShortBox: false,
+      saving: false,
+      error: ''
     }
     
 },
 methods: {
-// Create short URL, add short & long to Firestore and return short_url
-shortenUrl: function (long_url) { 
-const random_string = Math.random().toString(32).substring(2, 4) + Math.random().toString(32).substring(2, 4);
-// TODO: check for duplicate short_url!!
-var urlRef = db.collection('urls')
-  urlRef.where('random_string', '==', random_string).get()
-     .then(snapshot => {
-    if (snapshot.empty) {
-this.short_url = 'https://tnxz.nl/' + random_string // PROD
-// this.short_url = 'localhost:8080/' + random_string // DEV
-const createdAt = new Date()
-let short_url= this.short_url
-urlRef.add({ long_url, random_string, createdAt }) // All added to Firestore
-console.log("URL Saved to Firestore")
- this.showhideShortBox = true
- console.log("MF: showhideShortBox value: ", showhideShortBox)
- return this.short_url
-
-      }
-        })
-      },
+// Create short URL, add short & long to Firestore and show it only once it is saved
+shortenUrl: function (long_url) {
+  this.error = ''
+  this.showhideShortBox = false
+  if (!isWebUrl(long_url)) {
+    this.error = 'Only links that start with http:// or https:// can be shortened.'
+    return
+  }
+  this.saving = true
+  const random_string = Math.random().toString(32).substring(2, 4) + Math.random().toString(32).substring(2, 4)
+  const urlRef = db.collection('urls')
+  // Ask the server, not the offline cache, so an unreachable database is an error
+  urlRef.where('random_string', '==', random_string).get({ source: 'server' })
+    .then(snapshot => {
+      if (!snapshot.empty) throw new Error('Short code already taken')
+      return urlRef.add({ long_url, random_string, createdAt: new Date() })
+    })
+    .then(() => {
+      this.short_url = 'https://tnxz.nl/' + random_string
+      this.showhideShortBox = true
+    })
+    .catch(() => {
+      this.error = 'Your link could not be saved. Please try again later.'
+    })
+    .then(() => { this.saving = false })
+},
 
 copy2Clipboard: function copy2Clipboard() {
     var copyText = document.getElementById("myInput")
@@ -96,5 +105,12 @@ copy2Clipboard: function copy2Clipboard() {
 <style scoped>
 input.error {
   border-color: red;
+}
+/* Bulma's negative tile margins make phones scroll sideways */
+@media screen and (max-width: 768px) {
+  .tile.is-ancestor {
+    margin-left: 0;
+    margin-right: 0;
+  }
 }
 </style>
