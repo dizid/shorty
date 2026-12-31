@@ -49,7 +49,7 @@ getRoute: function () {
       }
       const longUrl = snapshot.docs[0].data().long_url
       if (!isWebUrl(longUrl)) {
-        this.error = 'This short link does not point to a web page, so it is blocked.'
+        this.error = 'This short link does not point to a web page, so it has been blocked.'
         return
       }
       this.newlocation = longUrl
