@@ -20,7 +20,7 @@
 </template>
 <script>
 import { db } from '../main'
-import isWebUrl from '../isWebUrl'
+import { safeUrl, isCode } from '../links'
 var thum = require('thum.io')
 
 export default {
@@ -41,14 +41,20 @@ mounted() {
 methods: {
 
 getRoute: function () {
-  db.collection('urls').where('random_string', '==', this.$route.params.random_string).get({ source: 'server' })
-    .then(snapshot => {
-      if (snapshot.empty) {
-        this.error = 'Sorry, this short link does not exist.'
+  const code = this.$route.params.random_string
+  const notFound = 'Sorry, this short link does not exist.'
+  if (!isCode(code)) {
+    this.error = notFound
+    return
+  }
+  db.collection('urls').doc(code).get({ source: 'server' })
+    .then(doc => {
+      if (!doc.exists) {
+        this.error = notFound
         return
       }
-      const longUrl = snapshot.docs[0].data().long_url
-      if (!isWebUrl(longUrl)) {
+      const longUrl = safeUrl(doc.data().long_url)
+      if (!longUrl) {
         this.error = 'This short link does not point to a web page, so it has been blocked.'
         return
       }

@@ -52,7 +52,8 @@
 </template>
 <script>
 import { db } from '../main'
-import isWebUrl from '../isWebUrl'
+import firebase from 'firebase/app'
+import { safeUrl, newCode } from '../links'
 export default {
      name: 'Shorten',
   data () {
@@ -71,18 +72,24 @@ methods: {
 shortenUrl: function (long_url) {
   this.error = ''
   this.showhideShortBox = false
-  if (!isWebUrl(long_url)) {
+  const target = safeUrl(long_url)
+  if (!target) {
     this.error = 'Only links that start with http:// or https:// can be shortened.'
     return
   }
   this.saving = true
-  const random_string = Math.random().toString(32).substring(2, 4) + Math.random().toString(32).substring(2, 4)
-  const urlRef = db.collection('urls')
+  const random_string = newCode()
+  // The code is the document id, so one code can only ever hold one link
+  const linkRef = db.collection('urls').doc(random_string)
   // Ask the server, not the offline cache, so an unreachable database is an error
-  urlRef.where('random_string', '==', random_string).get({ source: 'server' })
-    .then(snapshot => {
-      if (!snapshot.empty) throw new Error('Short code already taken')
-      return urlRef.add({ long_url, random_string, createdAt: new Date() })
+  linkRef.get({ source: 'server' })
+    .then(doc => {
+      if (doc.exists) throw new Error('Short code already taken')
+      return linkRef.set({
+        long_url: target,
+        random_string,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      })
     })
     .then(() => {
       this.short_url = 'https://tnxz.nl/' + random_string
