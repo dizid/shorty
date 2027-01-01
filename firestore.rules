@@ -1,0 +1,23 @@
+// Server-side guard for the short links. The browser checks can be skipped by
+// anyone talking to the database directly, so these are the real protection.
+// Not deployed yet: the old database is gone. Publish together with its replacement.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /urls/{code} {
+      // Open one link by its code; never list or search all links
+      allow get: if true;
+      allow list: if false;
+      // Create only: an existing code can never be changed or taken over
+      allow create: if code.matches('[a-z2-7]{8}')
+        && request.resource.data.keys().hasOnly(['long_url', 'random_string', 'createdAt'])
+        && request.resource.data.keys().hasAll(['long_url', 'random_string', 'createdAt'])
+        && request.resource.data.random_string == code
+        && request.resource.data.long_url is string
+        && request.resource.data.long_url.size() <= 2048
+        && request.resource.data.long_url.matches('(?i)https?://[^@/?# ]+([/?#][^ ]*)?')
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
