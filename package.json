@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "serve": "vue-cli-service serve",
+    "test": "node --test test/*.test.mjs",
     "build": "vue-cli-service build",
     "css-build": "node-sass --omit-source-map-url src/sass/mfstyles.scss public/mfstyles.css",
     "css-watch": "npm run css-build -- --watch",
